@@ -1,7 +1,7 @@
 package com.vidrierapp.server.service
 
 import com.vidrierapp.server.model.GeoResolveResponse
-import com.vidrierapp.server.application.port.GeocodingGateway
+import com.vidrierapp.server.ports.location.GeocodingGateway
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

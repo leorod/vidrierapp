@@ -13,8 +13,12 @@ import com.vidrierapp.server.model.VoteResponse
 import com.vidrierapp.server.model.LoginRequest
 import com.vidrierapp.server.auth.AuthService
 import com.vidrierapp.server.auth.UserRole
-import com.vidrierapp.server.application.VidrierAppUseCases
-import com.vidrierapp.server.service.Bounds
+import com.vidrierapp.server.usecases.AdminUseCases
+import com.vidrierapp.server.usecases.BrowseShopsUseCase
+import com.vidrierapp.server.usecases.ReportRentedUseCase
+import com.vidrierapp.server.usecases.SubmitVoteUseCase
+import com.vidrierapp.server.usecases.SubscriptionUseCases
+import com.vidrierapp.server.domain.shop.Bounds
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.call
@@ -29,7 +33,14 @@ import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.util.UUID
 
-fun Application.configureRouting(useCases: VidrierAppUseCases, authService: AuthService) {
+fun Application.configureRouting(
+    browseShops: BrowseShopsUseCase,
+    submitVote: SubmitVoteUseCase,
+    subscriptions: SubscriptionUseCases,
+    reportRented: ReportRentedUseCase,
+    admin: AdminUseCases,
+    authService: AuthService,
+) {
     routing {
         get("/health") { call.respond(mapOf("status" to "ok")) }
 
@@ -46,74 +57,74 @@ fun Application.configureRouting(useCases: VidrierAppUseCases, authService: Auth
                     ?: throw IllegalArgumentException("X-Fingerprint-Hash header is required")
                 val browserToken = (call.request.headers["X-Browser-Token"] ?: request.clientToken)?.takeIf { it.length in 16..256 }
                     ?: throw IllegalArgumentException("X-Browser-Token header is required")
-                val vote = useCases.submitVote(call.parseUuid(request.resolvedShopId(), "shopId"), request.category, request.resolvedOther(), request.frequency, fingerprint, browserToken, call.clientIp())
+                val vote = submitVote.execute(call.parseUuid(request.resolvedShopId(), "shopId"), request.category, request.resolvedOther(), request.frequency, fingerprint, browserToken, call.clientIp())
                 call.respond(HttpStatusCode.Created, VoteResponse(vote.id.toString(), vote.category, vote.classified))
             }
 
             authenticate("auth-jwt") {
             get("/shops") {
                 val category = call.request.queryParameters["category"]
-                call.respond(useCases.shops(category, call.boundsOrNull()))
+                call.respond(browseShops.list(category, call.boundsOrNull()))
             }
 
             get("/shops/{id}") {
                 val id = call.uuidParameter("id")
-                call.respond(useCases.shopDetail(id, call.authenticatedUsername()))
+                call.respond(browseShops.detail(id, call.authenticatedUsername()))
             }
 
             post("/shops/{id}/report-rented") {
-                call.respond(HttpStatusCode.Accepted, useCases.reportRented(call.uuidParameter("id")))
+                call.respond(HttpStatusCode.Accepted, reportRented.execute(call.uuidParameter("id")))
             }
 
             get("/auth/access") {
-                call.respond(useCases.subscription(call.authenticatedUsername()))
+                call.respond(subscriptions.current(call.authenticatedUsername()))
             }
 
             post("/auth/trial") {
-                call.respond(useCases.startTrial(call.authenticatedUsername()))
+                call.respond(subscriptions.startTrial(call.authenticatedUsername()))
             }
 
             post("/payments/checkout") {
                 val request = call.receive<MockCheckoutRequest>()
-                call.respond(useCases.checkoutPass(call.authenticatedUsername(), request.paymentToken))
+                call.respond(subscriptions.checkout(call.authenticatedUsername(), request.paymentToken))
             }
 
-            get("/zones/summary") { call.respond(useCases.zoneSummaries()) }
+            get("/zones/summary") { call.respond(admin.zoneSummaries()) }
 
             route("/admin") {
                 post("/geo/resolve") {
                     call.requireAdmin()
                     val request = call.receive<GeoResolveRequest>()
-                    call.respond(useCases.resolveLocation(request.placeId, request.address))
+                    call.respond(admin.resolveLocation(request.placeId, request.address))
                 }
                 post("/shops") {
                     call.requireAdmin()
                     val request = call.receive<CreateShopRequest>()
-                    call.respond(HttpStatusCode.Created, useCases.createShop(request))
+                    call.respond(HttpStatusCode.Created, admin.createShop(request))
                 }
                 post("/shops/{id}/status") {
                     call.requireAdmin()
-                    useCases.updateShopStatus(call.uuidParameter("id"), call.receive<UpdateShopStatusRequest>().status)
+                    admin.updateShopStatus(call.uuidParameter("id"), call.receive<UpdateShopStatusRequest>().status)
                     call.respond(HttpStatusCode.NoContent)
                 }
                 post("/maintenance/run") {
                     call.requireAdmin()
-                    call.respond(useCases.runMaintenance())
+                    call.respond(admin.runMaintenance())
                 }
                 post("/categories/aliases") {
                     call.requireAdmin()
                     val request = call.receive<AddCategoryAliasRequest>()
-                    useCases.addCategoryAlias(request.alias, request.canonicalSlug)
+                    admin.addCategoryAlias(request.alias, request.canonicalSlug)
                     call.respond(HttpStatusCode.NoContent)
                 }
                 get("/categories/unclassified") {
                     call.requireAdmin()
-                    call.respond(useCases.unclassifiedCategories())
+                    call.respond(admin.unclassifiedCategories())
                 }
                 post("/categories/reclassify") {
                     call.requireAdmin()
                     val request = call.receive<ReclassifyVotesRequest>()
-                    val updated = useCases.reclassifyVotes(request.alias, request.canonicalSlug)
+                    val updated = admin.reclassifyVotes(request.alias, request.canonicalSlug)
                     call.respond(mapOf("reclassifiedVotes" to updated))
                 }
             }

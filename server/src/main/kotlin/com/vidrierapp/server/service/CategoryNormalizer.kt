@@ -1,7 +1,7 @@
 package com.vidrierapp.server.service
 
-import com.vidrierapp.server.application.port.CategoryAliasRepository
-import com.vidrierapp.server.application.port.EmptyCategoryAliasRepository
+import com.vidrierapp.server.ports.category.CategoryAliasRepository
+import com.vidrierapp.server.ports.category.EmptyCategoryAliasRepository
 import java.text.Normalizer
 
 data class NormalizedCategory(val slug: String, val classified: Boolean, val rawInput: String?)

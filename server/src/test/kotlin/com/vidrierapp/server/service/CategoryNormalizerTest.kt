@@ -1,5 +1,6 @@
 package com.vidrierapp.server.service
 
+import com.vidrierapp.server.ports.category.CategoryAliasRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,18 +45,6 @@ class CategoryNormalizerTest {
     }
 }
 
-private class AliasRepository : VidrierAppRepository(UnsupportedDataSource()) {
+private class AliasRepository : CategoryAliasRepository {
     override fun categoryAliases() = mapOf("cafe" to "cafeteria", "panaderia" to "panaderia")
-}
-
-private class UnsupportedDataSource : javax.sql.DataSource {
-    override fun getConnection() = throw UnsupportedOperationException()
-    override fun getConnection(username: String?, password: String?) = throw UnsupportedOperationException()
-    override fun <T : Any?> unwrap(iface: Class<T>?) = throw UnsupportedOperationException()
-    override fun isWrapperFor(iface: Class<*>?) = false
-    override fun getLogWriter() = null
-    override fun setLogWriter(out: java.io.PrintWriter?) = Unit
-    override fun setLoginTimeout(seconds: Int) = Unit
-    override fun getLoginTimeout() = 0
-    override fun getParentLogger() = java.util.logging.Logger.getGlobal()
 }

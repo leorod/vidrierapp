@@ -17,11 +17,11 @@ Application ports <----- Infrastructure adapters
                          (JDBC, Google Geocoding, mock payments)
 ```
 
-- `application/`: orquesta los casos de uso. `VidrierAppUseCases` implementa los flujos de votos, pagos, mantenimiento y administración, y solo depende de puertos.
-- `application/port/`: interfaces para persistencia, usuarios, alias de categorías, pagos y geocodificación.
+- `usecases/`: organiza los casos de uso por capacidad: `shop/`, `vote/`, `subscription/` y `admin/`.
+- `ports/`: cada capacidad declara su propio contrato: por ejemplo, `ports/shop/ShopRepositories.kt`, `ports/vote/VoteRepository.kt` y `ports/subscription/SubscriptionPorts.kt`. No existe un archivo genérico de puertos.
 - `auth/`: política de autenticación JWT; `AuthService` depende del puerto `UserAccountRepository`, no de JDBC.
 - `routes/`: adaptador de entrega Ktor. Valida entradas HTTP, obtiene el principal autenticado e invoca casos de uso; no accede directamente a JDBC ni a integraciones externas.
-- `service/`: adaptadores de infraestructura. `VidrierAppRepository` implementa PostgreSQL/JDBC, `GoogleGeocodingService` integra Google y `MockPaymentProcessor` implementa el gateway de pagos de desarrollo.
+- `infrastructure/persistence/`: adaptadores JDBC orientados por capacidad: `JdbcUserAccountRepository`, `JdbcShopRepository`, `JdbcVoteRepository`, `JdbcSubscriptionRepository`, `JdbcCategoryRepository` y `JdbcAnalyticsRepository`. `GoogleGeocodingService` integra Google y `MockPaymentProcessor` implementa el gateway de pagos de desarrollo.
 - `config/` y `Application.kt`: composition root. Seleccionan e inyectan las implementaciones concretas.
 - `model/`: contratos HTTP de request/response; no deben incorporar detalles de persistencia.
 

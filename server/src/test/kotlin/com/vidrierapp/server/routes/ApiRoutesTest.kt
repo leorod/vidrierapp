@@ -1,7 +1,19 @@
 package com.vidrierapp.server.routes
 
 import com.vidrierapp.server.configureApp
-import com.vidrierapp.server.application.VidrierAppUseCases
+import com.vidrierapp.server.ports.analytics.AnalyticsRepository
+import com.vidrierapp.server.ports.category.CategoryAdministrationRepository
+import com.vidrierapp.server.ports.shop.ShopAdministrationRepository
+import com.vidrierapp.server.ports.shop.ShopQueryRepository
+import com.vidrierapp.server.ports.subscription.PaymentGateway
+import com.vidrierapp.server.ports.subscription.SubscriptionRepository
+import com.vidrierapp.server.ports.user.UserAccountRepository
+import com.vidrierapp.server.ports.vote.VoteRepository
+import com.vidrierapp.server.usecases.AdminUseCases
+import com.vidrierapp.server.usecases.BrowseShopsUseCase
+import com.vidrierapp.server.usecases.ReportRentedUseCase
+import com.vidrierapp.server.usecases.SubmitVoteUseCase
+import com.vidrierapp.server.usecases.SubscriptionUseCases
 import com.vidrierapp.server.auth.AuthConfig
 import com.vidrierapp.server.auth.AuthService
 import com.vidrierapp.server.auth.AuthUser
@@ -10,13 +22,17 @@ import com.vidrierapp.server.model.ReportRentedResponse
 import com.vidrierapp.server.model.ShopDetailResponse
 import com.vidrierapp.server.model.ShopSummaryResponse
 import com.vidrierapp.server.model.TrialResponse
+import com.vidrierapp.server.model.MockCheckoutResponse
+import com.vidrierapp.server.model.CreateShopRequest
+import com.vidrierapp.server.model.UnclassifiedCategoryResponse
+import com.vidrierapp.server.model.ZoneSummaryResponse
 import com.vidrierapp.server.service.CategoryNormalizer
-import com.vidrierapp.server.service.DuplicateVoteException
+import com.vidrierapp.server.domain.vote.DuplicateVoteException
 import com.vidrierapp.server.service.GoogleGeocodingService
 import com.vidrierapp.server.service.MockPaymentProcessor
 import com.vidrierapp.server.service.NormalizedCategory
-import com.vidrierapp.server.service.RateLimitExceededException
-import com.vidrierapp.server.service.VidrierAppRepository
+import com.vidrierapp.server.domain.vote.RateLimitExceededException
+import com.vidrierapp.server.domain.shop.Bounds
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -28,10 +44,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import java.lang.reflect.Proxy
 import java.time.Instant
 import java.util.UUID
-import javax.sql.DataSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -44,12 +58,7 @@ private const val ADMIN_PASSWORD = "secret-admin"
 private const val USER_USERNAME = "user"
 private const val USER_PASSWORD = "secret-user"
 
-private val unusedDataSource: DataSource = Proxy.newProxyInstance(
-    DataSource::class.java.classLoader,
-    arrayOf(DataSource::class.java)
-) { _, _, _ -> error("Database must not be used in route tests") } as DataSource
-
-private class FakeRepository : VidrierAppRepository(unusedDataSource) {
+private class FakeRepository : UserAccountRepository, CategoryAdministrationRepository, ShopQueryRepository, ShopAdministrationRepository, VoteRepository, SubscriptionRepository, AnalyticsRepository {
     var duplicate = false
     var rateLimited = false
     var lastCategory: NormalizedCategory? = null
@@ -66,7 +75,7 @@ private class FakeRepository : VidrierAppRepository(unusedDataSource) {
 
     override fun categoryAliases() = mapOf("cafeteria" to "cafeteria", "verduleria" to "verduleria")
 
-    override fun shops(category: String?, bounds: com.vidrierapp.server.service.Bounds?) = listOf(
+    override fun shops(category: String?, bounds: Bounds?) = listOf(
         ShopSummaryResponse(SHOP_ID.toString(), "Alberdi 6420", "Mataderos", -34.65, -58.5, 70, "ARS 900.000", "Cafetería", 18, "AVAILABLE")
     )
 
@@ -95,6 +104,14 @@ private class FakeRepository : VidrierAppRepository(unusedDataSource) {
 
     override fun startTrial(username: String) = TrialResponse(username, "TRIAL_ACTIVE", Instant.parse("2026-11-28T00:00:00Z").toString(), true)
 
+    override fun checkoutPass(username: String, processor: PaymentGateway, paymentToken: String) = MockCheckoutResponse("payment", "reference", "APPROVED", pass = startTrial(username))
+
+    override fun createShop(request: CreateShopRequest) = ShopSummaryResponse(UUID.randomUUID().toString(), request.address, request.neighborhood, request.latitude, request.longitude, status = "AVAILABLE")
+
+    override fun addCategoryAlias(alias: String, canonicalSlug: String) = 1
+    override fun reclassifyVotes(alias: String, canonicalSlug: String) = 0
+    override fun unclassifiedCategories(): List<UnclassifiedCategoryResponse> = emptyList()
+
     override fun updateShopStatus(id: UUID, status: String) { statusUpdates += id to status }
 
     override fun expireStaleShops() = 2
@@ -102,20 +119,25 @@ private class FakeRepository : VidrierAppRepository(unusedDataSource) {
     override fun expireAccessStatuses() = 1
 
     override fun refreshAggregates() = true
+    override fun zoneSummaries(): List<ZoneSummaryResponse> = emptyList()
 }
 
 private fun apiTest(repository: FakeRepository = FakeRepository(), block: suspend ApplicationTestBuilder.(FakeRepository) -> Unit) = testApplication {
     application {
         configureApp(
             testAuthService(repository),
-            VidrierAppUseCases(repository, CategoryNormalizer(repository), MockPaymentProcessor(), GoogleGeocodingService("")),
+            BrowseShopsUseCase(repository, repository),
+            SubmitVoteUseCase(repository, CategoryNormalizer(repository)),
+            SubscriptionUseCases(repository, MockPaymentProcessor()),
+            ReportRentedUseCase(repository),
+            AdminUseCases(repository, repository, repository, repository, GoogleGeocodingService("")),
             null,
         )
     }
     block(repository)
 }
 
-private fun testAuthService(repository: VidrierAppRepository) = AuthService(AuthConfig("test-secret"), repository)
+private fun testAuthService(repository: UserAccountRepository) = AuthService(AuthConfig("test-secret"), repository)
 
 private suspend fun ApplicationTestBuilder.postJson(path: String, body: String, headers: Map<String, String> = emptyMap()) =
     client.post(path) {

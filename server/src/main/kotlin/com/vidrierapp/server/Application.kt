@@ -4,16 +4,25 @@ import com.vidrierapp.server.config.DatabaseFactory
 import com.vidrierapp.server.auth.AuthConfig
 import com.vidrierapp.server.auth.AuthService
 import com.vidrierapp.server.auth.UserRole
-import com.vidrierapp.server.application.VidrierAppUseCases
+import com.vidrierapp.server.usecases.AdminUseCases
+import com.vidrierapp.server.usecases.BrowseShopsUseCase
+import com.vidrierapp.server.usecases.ReportRentedUseCase
+import com.vidrierapp.server.usecases.SubmitVoteUseCase
+import com.vidrierapp.server.usecases.SubscriptionUseCases
 import com.vidrierapp.server.model.ErrorResponse
 import com.vidrierapp.server.routes.configureRouting
 import com.vidrierapp.server.service.CategoryNormalizer
-import com.vidrierapp.server.service.DuplicateVoteException
-import com.vidrierapp.server.service.RateLimitExceededException
+import com.vidrierapp.server.domain.vote.DuplicateVoteException
+import com.vidrierapp.server.domain.vote.RateLimitExceededException
 import com.vidrierapp.server.service.MaintenanceWorker
 import com.vidrierapp.server.service.MockPaymentProcessor
 import com.vidrierapp.server.service.GoogleGeocodingService
-import com.vidrierapp.server.service.VidrierAppRepository
+import com.vidrierapp.server.infrastructure.persistence.JdbcAnalyticsRepository
+import com.vidrierapp.server.infrastructure.persistence.JdbcCategoryRepository
+import com.vidrierapp.server.infrastructure.persistence.JdbcShopRepository
+import com.vidrierapp.server.infrastructure.persistence.JdbcSubscriptionRepository
+import com.vidrierapp.server.infrastructure.persistence.JdbcUserAccountRepository
+import com.vidrierapp.server.infrastructure.persistence.JdbcVoteRepository
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -41,26 +50,35 @@ fun main() {
 }
 
 fun Application.module() {
-    val repository = VidrierAppRepository(DatabaseFactory.createDataSource())
-    MaintenanceWorker(repository).start()
-    val useCases = VidrierAppUseCases(
-        repository,
-        CategoryNormalizer(repository),
-        MockPaymentProcessor(),
-        GoogleGeocodingService(System.getenv("MAPS_API_KEY") ?: ""),
-    )
+    val dataSource = DatabaseFactory.createDataSource()
+    val shops = JdbcShopRepository(dataSource)
+    val subscriptions = JdbcSubscriptionRepository(dataSource)
+    val categories = JdbcCategoryRepository(dataSource)
+    val analytics = JdbcAnalyticsRepository(dataSource)
+    val geocoding = GoogleGeocodingService(System.getenv("MAPS_API_KEY") ?: "")
+    val paymentGateway = MockPaymentProcessor()
+    val admin = AdminUseCases(shops, categories, subscriptions, analytics, geocoding)
+    MaintenanceWorker(shops, subscriptions, analytics).start()
     configureApp(
         AuthService(AuthConfig(
             jwtSecret = requiredEnvironment("JWT_SECRET"),
-        ), repository),
-        useCases,
+        ), JdbcUserAccountRepository(dataSource)),
+        BrowseShopsUseCase(shops, subscriptions),
+        SubmitVoteUseCase(JdbcVoteRepository(dataSource), CategoryNormalizer(categories)),
+        SubscriptionUseCases(subscriptions, paymentGateway),
+        ReportRentedUseCase(shops),
+        admin,
         System.getenv("WEB_DIR") ?: "web",
     )
 }
 
 fun Application.configureApp(
     authService: AuthService,
-    useCases: VidrierAppUseCases,
+    browseShops: BrowseShopsUseCase,
+    submitVote: SubmitVoteUseCase,
+    subscriptions: SubscriptionUseCases,
+    reportRented: ReportRentedUseCase,
+    admin: AdminUseCases,
     webDir: String? = null,
 ) {
 
@@ -95,7 +113,7 @@ fun Application.configureApp(
             call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Internal server error"))
         }
     }
-    configureRouting(useCases, authService)
+    configureRouting(browseShops, submitVote, subscriptions, reportRented, admin, authService)
     webDir?.let { dir -> File(dir).takeIf { it.isDirectory }?.let { root -> routing { staticFiles("/", root) { default("index.html") } } } }
 }
 

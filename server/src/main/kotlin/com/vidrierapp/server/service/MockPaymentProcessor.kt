@@ -1,7 +1,7 @@
 package com.vidrierapp.server.service
 
-import com.vidrierapp.server.application.port.PaymentDecision
-import com.vidrierapp.server.application.port.PaymentGateway
+import com.vidrierapp.server.ports.subscription.PaymentDecision
+import com.vidrierapp.server.ports.subscription.PaymentGateway
 import java.util.UUID
 
 class MockPaymentProcessor : PaymentGateway {
