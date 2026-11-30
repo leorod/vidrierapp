@@ -6,7 +6,8 @@ import javax.sql.DataSource
 
 object DatabaseFactory {
     fun createDataSource(): DataSource = HikariDataSource(HikariConfig().apply {
-        jdbcUrl = System.getenv("JDBC_DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/vidrierapp"
+        jdbcUrl =
+            System.getenv("JDBC_DATABASE_URL") ?: "jdbc:postgresql://localhost:5432/vidrierapp"
         username = System.getenv("POSTGRES_USER") ?: "vidrierapp"
         password = System.getenv("POSTGRES_PASSWORD") ?: "vidrierapp_secret"
         driverClassName = "org.postgresql.Driver"

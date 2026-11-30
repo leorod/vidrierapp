@@ -19,13 +19,28 @@ class AdminUseCases(
     fun zoneSummaries() = analytics.zoneSummaries()
     fun resolveLocation(placeId: String?, address: String?) = geocoding.resolve(placeId, address)
     fun createShop(request: CreateShopRequest) = shops.createShop(request.also {
-        require(geocoding.validate(it.geoResolutionId, it.latitude, it.longitude, it.confirmFarLocation)) {
+        require(
+            geocoding.validate(
+                it.geoResolutionId,
+                it.latitude,
+                it.longitude,
+                it.confirmFarLocation
+            )
+        ) {
             "Selected location is more than 150 meters from the resolved address; set confirmFarLocation to override"
         }
     }.copy(locationOverrideUsed = request.locationOverrideUsed || request.confirmFarLocation))
+
     fun updateShopStatus(shopId: UUID, status: String) = shops.updateShopStatus(shopId, status)
-    fun runMaintenance() = MaintenanceRunResponse(shops.expireStaleShops(), subscriptions.expireAccessStatuses(), analytics.refreshAggregates())
-    fun addCategoryAlias(alias: String, canonicalSlug: String) = categories.addCategoryAlias(alias, canonicalSlug)
+    fun runMaintenance() = MaintenanceRunResponse(
+        shops.expireStaleShops(),
+        subscriptions.expireAccessStatuses(),
+        analytics.refreshAggregates()
+    )
+
+    fun addCategoryAlias(alias: String, canonicalSlug: String) =
+        categories.addCategoryAlias(alias, canonicalSlug)
+
     fun unclassifiedCategories() = categories.unclassifiedCategories()
     fun reclassifyVotes(alias: String, canonicalSlug: String): Int {
         val updated = categories.reclassifyVotes(alias, canonicalSlug)

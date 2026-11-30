@@ -9,7 +9,12 @@ data class ErrorResponse(val message: String)
 data class LoginRequest(val username: String, val password: String)
 
 @Serializable
-data class AuthResponse(val token: String, val username: String, val role: String, val expiresAt: String)
+data class AuthResponse(
+    val token: String,
+    val username: String,
+    val role: String,
+    val expiresAt: String
+)
 
 @Serializable
 data class ShopSummaryResponse(
@@ -55,7 +60,12 @@ data class ShopDetailResponse(
 )
 
 @Serializable
-data class CategoryMetricResponse(val categoryId: String, val categoryName: String, val voteCount: Int, val percentage: Float)
+data class CategoryMetricResponse(
+    val categoryId: String,
+    val categoryName: String,
+    val voteCount: Int,
+    val percentage: Float
+)
 
 @Serializable
 data class FrequencyMetricResponse(val frequency: String, val voteCount: Int)
@@ -74,7 +84,9 @@ data class CreateVoteRequest(
     val clientToken: String? = null,
     val fingerprintHash: String? = null,
 ) {
-    fun resolvedShopId(): String = shopId ?: localId ?: throw IllegalArgumentException("shopId is required")
+    fun resolvedShopId(): String =
+        shopId ?: localId ?: throw IllegalArgumentException("shopId is required")
+
     fun resolvedOther(): String? = otherCategory ?: otherText
 }
 
@@ -82,7 +94,11 @@ data class CreateVoteRequest(
 data class ReportRentedResponse(val shopId: String, val reportCount: Int, val listingStatus: String)
 
 @Serializable
-data class MaintenanceRunResponse(val expiredShops: Int, val expiredAccess: Int, val aggregatesRefreshed: Boolean)
+data class MaintenanceRunResponse(
+    val expiredShops: Int,
+    val expiredAccess: Int,
+    val aggregatesRefreshed: Boolean
+)
 
 @Serializable
 data class VoteResponse(val id: String, val category: String, val classified: Boolean)
@@ -91,7 +107,12 @@ data class VoteResponse(val id: String, val category: String, val classified: Bo
 data object TrialRequest
 
 @Serializable
-data class TrialResponse(val username: String, val status: String, val expiresAt: String, val metricsAvailable: Boolean)
+data class TrialResponse(
+    val username: String,
+    val status: String,
+    val expiresAt: String,
+    val metricsAvailable: Boolean
+)
 
 @Serializable
 data class MockCheckoutRequest(val paymentToken: String)
@@ -126,7 +147,13 @@ data class CreateShopRequest(
 data class GeoResolveRequest(val placeId: String? = null, val address: String? = null)
 
 @Serializable
-data class GeoResolveResponse(val resolutionId: String, val latitude: Double, val longitude: Double, val radiusMeters: Int = 150, val formattedAddress: String = "")
+data class GeoResolveResponse(
+    val resolutionId: String,
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Int = 150,
+    val formattedAddress: String = ""
+)
 
 @Serializable
 data class AddCategoryAliasRequest(val alias: String, val canonicalSlug: String)
@@ -141,4 +168,9 @@ data class UnclassifiedCategoryResponse(val rawCategory: String, val voteCount: 
 data class UpdateShopStatusRequest(val status: String)
 
 @Serializable
-data class ZoneSummaryResponse(val neighborhood: String, val totalVotes: Int, val shopsWithVotes: Int, val topCategoryName: String? = null)
+data class ZoneSummaryResponse(
+    val neighborhood: String,
+    val totalVotes: Int,
+    val shopsWithVotes: Int,
+    val topCategoryName: String? = null
+)

@@ -67,10 +67,19 @@ object PasswordHasher {
     }.getOrDefault(false)
 
     private fun encode(password: String, salt: ByteArray, iterations: Int): String =
-        "$iterations:${Base64.getEncoder().encodeToString(salt)}:${Base64.getEncoder().encodeToString(derive(password, salt, iterations))}"
+        "$iterations:${Base64.getEncoder().encodeToString(salt)}:${
+            Base64.getEncoder().encodeToString(derive(password, salt, iterations))
+        }"
 
     private fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray =
         javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(javax.crypto.spec.PBEKeySpec(password.toCharArray(), salt, iterations, KEY_LENGTH_BITS))
+            .generateSecret(
+                javax.crypto.spec.PBEKeySpec(
+                    password.toCharArray(),
+                    salt,
+                    iterations,
+                    KEY_LENGTH_BITS
+                )
+            )
             .encoded
 }

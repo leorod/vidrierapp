@@ -46,7 +46,11 @@ import java.io.File
 import kotlinx.serialization.json.Json
 
 fun main() {
-    embeddedServer(Netty, port = System.getenv("PORT")?.toIntOrNull() ?: 8081, host = "0.0.0.0") { module() }.start(wait = true)
+    embeddedServer(
+        Netty,
+        port = System.getenv("PORT")?.toIntOrNull() ?: 8081,
+        host = "0.0.0.0"
+    ) { module() }.start(wait = true)
 }
 
 fun Application.module() {
@@ -60,9 +64,11 @@ fun Application.module() {
     val admin = AdminUseCases(shops, categories, subscriptions, analytics, geocoding)
     MaintenanceWorker(shops, subscriptions, analytics).start()
     configureApp(
-        AuthService(AuthConfig(
-            jwtSecret = requiredEnvironment("JWT_SECRET"),
-        ), JdbcUserAccountRepository(dataSource)),
+        AuthService(
+            AuthConfig(
+                jwtSecret = requiredEnvironment("JWT_SECRET"),
+            ), JdbcUserAccountRepository(dataSource)
+        ),
         BrowseShopsUseCase(shops, subscriptions),
         SubmitVoteUseCase(JdbcVoteRepository(dataSource), CategoryNormalizer(categories)),
         SubscriptionUseCases(subscriptions, paymentGateway),
@@ -97,24 +103,57 @@ fun Application.configureApp(
             verifier(authService.verifier)
             validate { credential ->
                 val role = credential.payload.getClaim("role").asString()
-                if (credential.payload.subject.isNullOrBlank() || role !in UserRole.entries.map { it.name }) null else JWTPrincipal(credential.payload)
+                if (credential.payload.subject.isNullOrBlank() || role !in UserRole.entries.map { it.name }) null else JWTPrincipal(
+                    credential.payload
+                )
             }
         }
     }
     install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; explicitNulls = false }) }
     install(StatusPages) {
-        exception<IllegalArgumentException> { call, cause -> call.respond(HttpStatusCode.BadRequest, ErrorResponse(cause.message ?: "Invalid request")) }
-        exception<NoSuchElementException> { call, cause -> call.respond(HttpStatusCode.NotFound, ErrorResponse(cause.message ?: "Resource not found")) }
-        exception<DuplicateVoteException> { call, cause -> call.respond(HttpStatusCode.Conflict, ErrorResponse(cause.message ?: "Duplicate vote")) }
-        exception<RateLimitExceededException> { call, cause -> call.respond(HttpStatusCode.TooManyRequests, ErrorResponse(cause.message ?: "Too many requests")) }
-        exception<SecurityException> { call, cause -> call.respond(HttpStatusCode.Unauthorized, ErrorResponse(cause.message ?: "Unauthorized")) }
+        exception<IllegalArgumentException> { call, cause ->
+            call.respond(
+                HttpStatusCode.BadRequest,
+                ErrorResponse(cause.message ?: "Invalid request")
+            )
+        }
+        exception<NoSuchElementException> { call, cause ->
+            call.respond(
+                HttpStatusCode.NotFound,
+                ErrorResponse(cause.message ?: "Resource not found")
+            )
+        }
+        exception<DuplicateVoteException> { call, cause ->
+            call.respond(
+                HttpStatusCode.Conflict,
+                ErrorResponse(cause.message ?: "Duplicate vote")
+            )
+        }
+        exception<RateLimitExceededException> { call, cause ->
+            call.respond(
+                HttpStatusCode.TooManyRequests,
+                ErrorResponse(cause.message ?: "Too many requests")
+            )
+        }
+        exception<SecurityException> { call, cause ->
+            call.respond(
+                HttpStatusCode.Unauthorized,
+                ErrorResponse(cause.message ?: "Unauthorized")
+            )
+        }
         exception<Throwable> { call, cause ->
-            call.application.environment.log.error("Unhandled error on ${call.request.local.uri}", cause)
+            call.application.environment.log.error(
+                "Unhandled error on ${call.request.local.uri}",
+                cause
+            )
             call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Internal server error"))
         }
     }
     configureRouting(browseShops, submitVote, subscriptions, reportRented, admin, authService)
-    webDir?.let { dir -> File(dir).takeIf { it.isDirectory }?.let { root -> routing { staticFiles("/", root) { default("index.html") } } } }
+    webDir?.let { dir ->
+        File(dir).takeIf { it.isDirectory }
+            ?.let { root -> routing { staticFiles("/", root) { default("index.html") } } }
+    }
 }
 
 private fun requiredEnvironment(name: String): String =

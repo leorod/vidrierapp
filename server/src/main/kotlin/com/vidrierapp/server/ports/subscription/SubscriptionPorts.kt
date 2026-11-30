@@ -12,7 +12,12 @@ data class PaymentDecision(val approved: Boolean, val failureReason: String? = n
 
 interface SubscriptionRepository {
     fun startTrial(username: String): TrialResponse
-    fun checkoutPass(username: String, processor: PaymentGateway, paymentToken: String): MockCheckoutResponse
+    fun checkoutPass(
+        username: String,
+        processor: PaymentGateway,
+        paymentToken: String
+    ): MockCheckoutResponse
+
     fun hasActiveAccess(username: String): Boolean
     fun subscription(username: String): TrialResponse
     fun expireAccessStatuses(): Int
