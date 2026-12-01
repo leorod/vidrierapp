@@ -4,12 +4,33 @@
 
 **VidrierApp** es una plataforma colaborativa y basada en datos diseñada para conectar la oferta inmobiliaria comercial con la demanda real de los barrios. Ayudamos a los emprendedores a decidir de forma inteligente dónde ubicar sus negocios, basándose en lo que los vecinos de la zona realmente necesitan.
 
+## Arquitectura
+
+```mermaid
+flowchart TD
+    App["app/<br/>App Android para emprendedores"]
+    Web["web/<br/>Formulario QR y consola admin"]
+    Server["server/<br/>API Ktor: rutas, casos de uso y persistencia JDBC"]
+    Database[("PostgreSQL + PostGIS<br/>locales, votos y suscripciones")]
+    Maps["Google Maps APIs"]
+
+    App --> Server
+    Web --> Server
+    Server --> Database
+    App --> Maps
+    Server --> Maps
+```
+
+- [`app/`](app/): cliente Android para explorar locales y métricas de demanda.
+- [`web/`](web/): formulario público de voto por QR y consola web de administración.
+- [`server/`](server/): API REST, reglas de negocio, agregaciones y acceso a PostgreSQL.
+
 ## Documentos 
 
 ### Documento de Diseño y Análisis (Pre-entrega - Etapa 1)
 El análisis completo, los requisitos detallados, el alcance, las justificaciones tecnológicas y las decisiones arquitectónicas del proyecto se irán documentando en el siguiente link:
 
-**[(Google Docs) VidrierApp Pre-entrega](https://docs.google.com/document/d/1DLETnXIkVfcgO08Xo1XmYDy4gQZs8149/edit?usp=sharing&ouid=107418476718967049931&rtpof=true&sd=true)**
+**[(Google Docs) VidrierApp Entrega Final](https://docs.google.com/document/d/1rDsr0sVuFOY0VLkdiGi_gNIyeOD25GKfuI-lhWsYflY/edit?usp=sharing)**
 
 ### Diagramas y documentos auxiliares
 
